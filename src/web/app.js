@@ -381,6 +381,7 @@ let saving = false;
 async function doSave(ids) {
   if (saving || !ids.length) return;
   saving = true;
+  let files = [];
   const dlg = $("saveDlg"), before = new Set(folder.items.map(p => p.name));
   $("saving").classList.add("show");
   dlg.innerHTML = `<h2>사진을 PC에 저장하는 중…</h2>
@@ -389,7 +390,7 @@ async function doSave(ids) {
   try {
     const r = await call("copy", { ids, dest: folder.path });
     ids.forEach(id => selected.delete(id));
-    folder = r.folder;
+    folder = r.folder; files = r.files;
     newNames = new Set(folder.items.map(p => p.name).filter(n => !before.has(n)));
     dlg.innerHTML = `<h2>${r.failed ? "⚠️ 일부를 저장하지 못했어요" : "✅ 다 됐어요"}</h2>
       <div class="big"><b>${r.saved}장</b>을 <b>${esc(folder.name)}</b>에 저장했어요.</div>
@@ -404,7 +405,7 @@ async function doSave(ids) {
   saving = false;
   const close = () => { $("saving").classList.remove("show"); renderAll(); };
   $("okBtn").onclick = close;
-  if ($("openBtn")) $("openBtn").onclick = () => { call("openFolder", { path: folder.path }); close(); };
+  if ($("openBtn")) $("openBtn").onclick = () => { call("openFolder", { path: folder.path, files }); close(); };   // M6
   if (window.__onSaved) window.__onSaved();
 }
 function showCopyProgress(m) {

@@ -474,7 +474,7 @@ public sealed class MainForm : Form
                     last = now;
                     Push(new { ev = "copyProgress", i, n, name });
                 }, s.Token));
-                return new { saved = r.Saved, skipped = r.Skipped, failed = r.Failed, error = r.FirstError, folder = PcFolder(dest) };
+                return new { saved = r.Saved, skipped = r.Skipped, failed = r.Failed, error = r.FirstError, files = r.Files, folder = PcFolder(dest) };
             }
 
             case "play":                                     // S7: 동영상은 Windows 기본 플레이어로
@@ -486,8 +486,8 @@ public sealed class MainForm : Form
                 return null;
             }
 
-            case "openFolder":
-                Process.Start(new ProcessStartInfo("explorer.exe", $"\"{Str(m, "path")}\"") { UseShellExecute = true });
+            case "openFolder":                               // M6
+                Explorer.Open(Str(m, "path"), m.GetProperty("files").EnumerateArray().Select(x => x.GetString()!).ToList());
                 return null;
 
             case "minimize": WindowState = FormWindowState.Minimized; return null;
