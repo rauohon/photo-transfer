@@ -1,0 +1,18 @@
+bin/
+obj/
+dist/
+*.user
+.vs/
+*.log
+
+# fake phone data made by test/make-fake-phone.ps1
+test/phone/
+
+# private notes and planning docs
+CLAUDE.md
+.claude/
+NOTES.md
+REQUIREMENTS.md
+DECISIONS.md
+QUESTIONS.md
+mockup.html
