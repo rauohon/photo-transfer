@@ -26,7 +26,7 @@ public sealed class MainForm : Form
     PhoneSession? session;
     DeviceSettings? dev;
     string state = "none";               // none | locked | reading | ready
-    System.Windows.Forms.Timer? lockPoll;
+    const int RetryMs = 2000;                                // 잠긴 폰을 다시 확인하는 간격 (E7)
 
     public event Action? DeviceArrived;
 
@@ -346,7 +346,6 @@ public sealed class MainForm : Form
     /// <summary>폰이 꽂히거나(source) 빠질 때(null). UI 스레드에서 부른다.</summary>
     public void OnDevice(IPhoneSource? source)
     {
-        lockPoll?.Stop(); lockPoll = null;
         session?.Dispose(); session = null; dev = null;
         if (source == null)
         {
@@ -357,38 +356,63 @@ public sealed class MainForm : Form
         session = new PhoneSession(source);
         dev = store.For(source.DeviceId, source.Name);
         DeviceArrived?.Invoke();
-        if (source.IsReadable()) StartScan();
-        else
-        {
-            state = "locked";                       // E7: 잠긴 폰 — 풀릴 때까지 지켜본다
-            Push(Snapshot());
-            lockPoll = new System.Windows.Forms.Timer { Interval = 1500 };
-            var s = session;
-            lockPoll.Tick += async (_, _) =>
-            {
-                lockPoll?.Stop();
-                var ok = await Task.Run(() => s.Source.IsReadable());
-                if (s != session) return;
-                if (ok) StartScan(); else lockPoll?.Start();
-            };
-            lockPoll.Start();
-        }
-    }
-
-    void StartScan()
-    {
-        var s = session!;
         state = "reading";
         Push(Snapshot());
-        _ = s.ScanAsync(batch =>
+        _ = OpenAsync(session);
+    }
+
+    /// <summary>
+    /// E7: 읽을 수 있을 때까지 다시 연결해 가며 기다렸다가 사진을 읽는다.
+    /// 잠긴 폰은 저장공간이 안 보이고, "허용"을 누르기 전에는 사진이 0장일 수 있다.
+    /// </summary>
+    async Task OpenAsync(PhoneSession s)
+    {
+        for (var tries = 0; ; tries++)
         {
+            var ok = await Task.Run(() =>
+            {
+                if (tries > 0) s.Source.Reconnect();
+                return s.Source.IsReadable();
+            });
             if (s != session) return;
-            Push(new { ev = "items", items = batch.Select(ItemJson).ToArray() });
-        }).ContinueWith(_ =>
+            if (ok)
+            {
+                if (tries > 0) Log.Write($"폰을 읽을 수 있게 됨 (다시 연결 {tries}번)");
+                break;
+            }
+            if (tries == 0)
+            {
+                Log.Write("폰을 읽을 수 없음 (잠김?). 다시 연결하며 기다림");
+                state = "locked";
+                Push(Snapshot());
+            }
+            await Task.Delay(RetryMs);
+            if (s != session) return;
+        }
+
+        state = "reading";
+        Push(Snapshot());
+        for (var tries = 0; ; tries++)
         {
+            await s.ScanAsync(batch =>
+            {
+                if (s != session) return;
+                Push(new { ev = "items", items = batch.Select(ItemJson).ToArray() });
+            });
             if (s != session) return;
-            BeginInvoke(() => { state = "ready"; Push(new { ev = "scanDone", total = s.Items.Count() }); });
-        });
+            var total = s.Items.Count();
+            if (tries == 0 || total > 0)
+            {
+                state = "ready";
+                Push(new { ev = "scanDone", total });
+                Log.Write($"사진 {total}장 읽음");
+            }
+            if (total > 0) return;
+            await Task.Delay(RetryMs);                   // 0장: 아직 허용 전일 수 있으니 조용히 다시 읽는다
+            if (s != session) return;
+            await Task.Run(s.Source.Reconnect);
+            if (s != session) return;
+        }
     }
 
     // ------------------------------------------------------------ 화면에서 오는 요청

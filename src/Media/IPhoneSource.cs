@@ -11,6 +11,12 @@ public interface IPhoneSource : IDisposable
     /// <summary>사진 폴더를 읽을 수 있는지. 폰이 잠겨 있으면 false (E7).</summary>
     bool IsReadable();
 
+    /// <summary>
+    /// 연결을 새로 맺는다. 잠긴 채로 맺은 연결은 잠금을 풀어도 저장공간이 계속 비어 보일 수 있다 (E7).
+    /// 실패해도 예외를 내지 않는다. 다음에 다시 부르면 된다.
+    /// </summary>
+    void Reconnect();
+
     /// <summary>모든 사진·동영상을 찾는다. 찾는 대로 묶음으로 알려준다 (S2).</summary>
     void Scan(Action<IReadOnlyList<PhoneItem>> onBatch, CancellationToken ct);
 

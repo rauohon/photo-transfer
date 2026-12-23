@@ -318,6 +318,25 @@ $("pcGrid").addEventListener("click", e => {
   lastPcClick = { idx, at: now };
 });
 
+/* T12: 컴퓨터 쪽 사진을 탐색기에서 선택된 채로 연다 (오른쪽 버튼 메뉴, 미리보기 버튼) */
+const reveal = files => call("openFolder", { path: folder.path, files }).catch(err => alert(err.message));
+let menuFile = null;
+function closePcMenu() { $("pcMenu").classList.remove("show"); }
+$("pcGrid").addEventListener("contextmenu", e => {
+  const t = e.target.closest(".tile"); if (!t) return;
+  e.preventDefault();
+  menuFile = folder.items.find(p => p.path === t.dataset.path)?.name;
+  if (!menuFile) return;
+  const m = $("pcMenu"); m.classList.add("show");
+  m.style.left = Math.max(0, Math.min(e.clientX, innerWidth - m.offsetWidth - 8)) + "px";
+  m.style.top = Math.max(0, Math.min(e.clientY, innerHeight - m.offsetHeight - 8)) + "px";
+});
+$("pcMenuReveal").onclick = () => { closePcMenu(); reveal([menuFile]); };
+document.addEventListener("pointerdown", e => { if (!e.target.closest("#pcMenu")) closePcMenu(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") closePcMenu(); });
+$("pcBody").addEventListener("scroll", closePcMenu);
+window.addEventListener("blur", closePcMenu);
+
 /* ================= 미리보기 (S7, T9) ================= */
 let pv = { src: "phone", list: [], i: 0 };
 function openPreview(src, list, i) {
@@ -335,6 +354,7 @@ function renderPreview() {
   $("pvMeta").textContent = `${dayLabel(p.date)} ${p.time} · ${KIND[p.kind]} · ${mb(p.size)} · ${pv.i + 1} / ${pv.list.length}`
     + (p.video ? " · 동영상 플레이어로 재생돼요" : "");
   $("pvPick").style.display = pv.src === "phone" ? "" : "none";
+  $("pvReveal").style.display = pv.src === "pc" ? "" : "none";
   const picked = selected.has(p.id);
   $("pvPick").textContent = picked ? "✓ 골랐어요 (누르면 취소)" : "이 사진 고르기";
   $("pvPick").classList.toggle("picked", picked);
@@ -346,6 +366,7 @@ $("pvImg").addEventListener("click", e => {
   call("play", pv.src === "phone" ? { src: "phone", id: p.id } : { src: "pc", path: p.path }).catch(err => alert(err.message));
 });
 $("pvPick").onclick = () => { const id = pv.list[pv.i].id; toggle(id); updateGroupLabels(); renderPreview(); renderBar(); };
+$("pvReveal").onclick = () => reveal([pv.list[pv.i].name]);
 $("pvPrev").onclick = () => { if (pv.i > 0) { pv.i--; renderPreview(); } };
 $("pvNext").onclick = () => { if (pv.i < pv.list.length - 1) { pv.i++; renderPreview(); } };
 $("pvClose").onclick = () => $("preview").classList.remove("show");
@@ -405,7 +426,7 @@ async function doSave(ids) {
   saving = false;
   const close = () => { $("saving").classList.remove("show"); renderAll(); };
   $("okBtn").onclick = close;
-  if ($("openBtn")) $("openBtn").onclick = () => { call("openFolder", { path: folder.path, files }); close(); };   // M6
+  if ($("openBtn")) $("openBtn").onclick = () => { reveal(files); close(); };   // M6
   if (window.__onSaved) window.__onSaved();
 }
 function showCopyProgress(m) {
@@ -637,6 +658,12 @@ async function runScene(scene) {
   updateGroupLabels(); renderBar();
   if (has("preview")) openPreview("phone", visibleOrder.map(i => items.get(i)), 1);
   if (has("pcpreview")) openPreview("pc", folder.items, Math.min(2, folder.items.length - 1));
+  if (has("pcmenu")) {                           // T12: 오른쪽 버튼 메뉴
+    const t = $("pcGrid").querySelectorAll(".tile")[1], r = t.getBoundingClientRect();
+    t.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: r.left + 80, clientY: r.top + 80 }));
+    if (has("reveal")) $("pcMenuReveal").click();
+  }
+  if (has("pcpreview") && has("reveal")) $("pvReveal").click();
   if (has("picker")) await openPicker();
   if (has("newfolder")) { await openPicker(); openNameDlg(pk.kids[0]?.Name ?? "새 폴더"); }
   if (has("mkdir")) { await openPicker(); openNameDlg("2026 설날"); await sleep(100); $("nmOk").click(); await waitFor(() => !$("nameOv").classList.contains("show"), 5000); await sleep(300); }
@@ -652,7 +679,8 @@ async function runScene(scene) {
   if (has("favs")) openFavs(false);
   if (has("favedit")) openFavs(true);
   if (has("saved")) { await new Promise(r => { window.__onSaved = r; doSave([...selected]); }); }
-  await sleep(300);
+  if (has("saved") && has("reveal")) $("openBtn").click();
+  await sleep(has("reveal") ? 3000 : 300);
   await waitImages();
   call("shotReady");
 }

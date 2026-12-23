@@ -31,6 +31,7 @@ public abstract class DeviceWatcher : IDisposable
 public sealed class MtpWatcher : DeviceWatcher
 {
     readonly HashSet<string> ignored = new();   // 폰이 아닌 장치 (USB 메모리 등)
+    readonly HashSet<string> failing = new();   // 열다가 실패한 장치: 다음 차례에 다시 시도, 기록은 한 번만
     string? currentId;
     IPhoneSource? current;
 
@@ -39,6 +40,7 @@ public sealed class MtpWatcher : DeviceWatcher
         var devices = (MediaDeviceManager.Instance.GetDevices() ?? []).ToList();
         var ids = devices.Select(d => d.DeviceId).ToHashSet();
         ignored.IntersectWith(ids);
+        failing.IntersectWith(ids);
 
         if (currentId != null && !ids.Contains(currentId))
         {
@@ -52,8 +54,9 @@ public sealed class MtpWatcher : DeviceWatcher
         foreach (var d in devices)
         {
             if (ignored.Contains(d.DeviceId)) continue;
-            var src = MtpPhoneSource.TryOpen(d, Log.Write);
-            if (src == null) { ignored.Add(d.DeviceId); continue; }
+            var src = MtpPhoneSource.TryOpen(d, out var failed, failing.Contains(d.DeviceId) ? null : Log.Write);
+            if (src == null) { (failed ? failing : ignored).Add(d.DeviceId); continue; }
+            failing.Remove(d.DeviceId);
             Log.Write($"폰 연결: {src.Name} ({src.DeviceId})");
             current = src; currentId = d.DeviceId;
             Raise(src);

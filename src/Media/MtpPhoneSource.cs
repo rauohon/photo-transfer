@@ -5,7 +5,8 @@ namespace PhotoTransfer.Media;
 /// <summary>USB로 연결된 실제 안드로이드 폰 (MTP).</summary>
 public sealed class MtpPhoneSource : IPhoneSource
 {
-    readonly MediaDevice dev;
+    MediaDevice dev;                       // Reconnect 때 새것으로 바뀐다
+    bool disposed;
     readonly object gate = new();          // WPD 호출은 한 번에 하나씩
 
     MtpPhoneSource(MediaDevice dev, string deviceId, string name)
@@ -22,8 +23,10 @@ public sealed class MtpPhoneSource : IPhoneSource
     /// 연결해서 휴대폰(MTP)이면 소스를 만든다. USB 메모리·카메라 등은 null (E4).
     /// 실기기로 확인할 것: V1 — 갤럭시의 DeviceType/Protocol 값.
     /// </summary>
-    public static MtpPhoneSource? TryOpen(MediaDevice dev, Action<string>? log = null)
+    /// <param name="failed">열다가 오류가 났으면 true (폰이 아니라는 뜻이 아니므로 나중에 다시 시도한다)</param>
+    public static MtpPhoneSource? TryOpen(MediaDevice dev, out bool failed, Action<string>? log = null)
     {
+        failed = false;
         try
         {
             if (!dev.IsConnected) dev.Connect();
@@ -39,6 +42,7 @@ public sealed class MtpPhoneSource : IPhoneSource
         }
         catch (Exception ex)
         {
+            failed = true;
             log?.Invoke($"장치 열기 실패: {dev.DeviceId} — {ex.Message}");
             try { dev.Disconnect(); } catch { /* 무시 */ }
             return null;
@@ -54,6 +58,24 @@ public sealed class MtpPhoneSource : IPhoneSource
         {
             try { return dev.GetRootDirectory().EnumerateDirectories().Any(); }
             catch { return false; }
+        }
+    }
+
+    public void Reconnect()
+    {
+        lock (gate)
+        {
+            if (disposed) return;
+            try
+            {
+                var fresh = (MediaDeviceManager.Instance.GetDevices() ?? []).FirstOrDefault(d => d.DeviceId == dev.DeviceId);
+                if (fresh == null) return;               // 빠짐 — 감시(MtpWatcher)가 처리한다
+                try { dev.Disconnect(); } catch { /* 이미 끊긴 연결 */ }
+                dev.Dispose();
+                dev = fresh;
+                dev.Connect();
+            }
+            catch (Exception ex) { Log.Write($"다시 연결 실패: {ex.Message}"); }
         }
     }
 
@@ -122,6 +144,8 @@ public sealed class MtpPhoneSource : IPhoneSource
     {
         lock (gate)
         {
+            if (disposed) return;
+            disposed = true;
             try { dev.Disconnect(); } catch { /* 이미 끊김 */ }
             dev.Dispose();
         }

@@ -95,7 +95,7 @@ static class Probe
             Add($"장치 {devices.Count}개");
             foreach (var d in devices)
             {
-                var src = MtpPhoneSource.TryOpen(d, Add);
+                var src = MtpPhoneSource.TryOpen(d, out _, Add);
                 if (src == null) { Add("  → 폰 아님 (무시)"); continue; }
                 Add($"  → 폰으로 인식: 이름 \"{src.Name}\", ID {src.DeviceId}");
                 Add($"  → 사진 읽기 가능: {(src.IsReadable() ? "예" : "아니요 (잠김?)")}");
