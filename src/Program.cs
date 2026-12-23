@@ -64,6 +64,8 @@ static class Program
         ApplicationConfiguration.Initialize();
 
         if (opt.Probe) { Probe.Run(); return 0; }
+        if (opt.Fake != null || opt.ShotPath != null) AutoRun.Simulate();
+        if (opt.ShotPath != null && opt.Scene == "autorun") { AutoRunPrompt.Capture(opt.ShotPath); return 0; }
 
         // 한 번만 실행: 이미 떠 있으면 그 창을 띄우라고 알리고 끝 (테스트 캡처는 예외)
         EventWaitHandle? showEvent = null;

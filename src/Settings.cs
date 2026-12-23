@@ -15,6 +15,8 @@ public sealed class SettingsStore
 {
     public Dictionary<string, DeviceSettings> Devices { get; set; } = new();
     public string LastDevice { get; set; } = "";
+    /// <summary>자동 실행 물음에서 "다시 묻지 않음"을 체크했는지 (E15).</summary>
+    public bool AutoRunDontAsk { get; set; }
 
     public DeviceSettings? Last() =>
         Devices.TryGetValue(LastDevice, out var d) ? d : Devices.Values.FirstOrDefault();

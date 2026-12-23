@@ -309,6 +309,8 @@ public sealed class MainForm : Form
         done = session?.Done ?? false,
     };
 
+    object Prefs() => new { autoRun = AutoRun.IsOn(), ask = !store.AutoRunDontAsk, version = Application.ProductVersion.Split('+')[0] };
+
     static object FolderJson(string p) => new { path = p, name = FolderService.Name(p) };
 
     static object ItemJson(PhoneItem it) => new
@@ -453,6 +455,15 @@ public sealed class MainForm : Form
                 if (dev != null) { dev.LastFolder = p; store.Save(); }
                 return await Task.Run(() => PcFolder(p));
             }
+
+            case "prefs": return Prefs();                    // E16
+            case "setPrefs":
+                if (m.TryGetProperty("autoRun", out var on)) AutoRun.Set(on.GetBoolean());
+                if (m.TryGetProperty("ask", out var ask)) { store.AutoRunDontAsk = !ask.GetBoolean(); store.Save(); }
+                return Prefs();
+            case "openLog":
+                Explorer.Open(Log.Dir, [Path.GetFileName(Log.FilePath)]);
+                return null;
 
             case "favs":                                     // T1, T6, T7
                 if (dev != null)

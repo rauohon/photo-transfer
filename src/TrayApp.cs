@@ -1,4 +1,3 @@
-using Microsoft.Win32;
 using PhotoTransfer.Media;
 
 namespace PhotoTransfer;
@@ -6,9 +5,6 @@ namespace PhotoTransfer;
 /// <summary>E1: 트레이에 상주하다가 폰이 꽂히면 창을 띄운다.</summary>
 public sealed class TrayApp : ApplicationContext
 {
-    const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
-    const string RunName = "PhotoTransfer";
-
     readonly MainForm form;
     readonly NotifyIcon tray;
     readonly DeviceWatcher watcher;
@@ -28,8 +24,9 @@ public sealed class TrayApp : ApplicationContext
 
         var menu = new ContextMenuStrip { Font = new Font("Malgun Gothic", 11f) };
         menu.Items.Add("사진 옮기기 열기", null, (_, _) => form.ShowApp());
-        var autoRun = new ToolStripMenuItem("Windows 시작할 때 자동 실행") { Checked = IsAutoRun(), CheckOnClick = true };
-        autoRun.CheckedChanged += (_, _) => SetAutoRun(autoRun.Checked);
+        var autoRun = new ToolStripMenuItem("Windows 시작할 때 자동 실행") { Checked = AutoRun.IsOn() };
+        autoRun.Click += (_, _) => AutoRun.Set(!AutoRun.IsOn());
+        menu.Opening += (_, _) => autoRun.Checked = AutoRun.IsOn();     // 설정 창(E16)에서 바꾼 것도 맞게 보이도록
         menu.Items.Add(autoRun);
         menu.Items.Add("기록 폴더 열기", null, (_, _) =>
             System.Diagnostics.Process.Start("explorer.exe", $"\"{Log.Dir}\""));
@@ -50,6 +47,7 @@ public sealed class TrayApp : ApplicationContext
 
         if (opt.Show || opt.ShotPath != null) form.ShowApp();
         watcher.Start();
+        if (opt.Fake == null && opt.ShotPath == null) AskAutoRun(store);
     }
 
     void Quit()
@@ -67,17 +65,16 @@ public sealed class TrayApp : ApplicationContext
         base.ExitThreadCore();
     }
 
-    static bool IsAutoRun()
+    /// <summary>E15: 자동 실행이 꺼져 있으면 켤지 물어본다. 창이 떠 있어도 폰 연결은 그대로 된다.</summary>
+    void AskAutoRun(SettingsStore store)
     {
-        using var k = Registry.CurrentUser.OpenSubKey(RunKey);
-        return k?.GetValue(RunName) is string;
-    }
-
-    static void SetAutoRun(bool on)
-    {
-        using var k = Registry.CurrentUser.CreateSubKey(RunKey);
-        if (on) k.SetValue(RunName, $"\"{Environment.ProcessPath}\"");
-        else k.DeleteValue(RunName, false);
+        if (!AutoRun.ShouldAsk(store.AutoRunDontAsk, AutoRun.IsOn(), Environment.ProcessPath, Path.GetTempPath())) return;
+        new AutoRunPrompt((yes, dontAsk) =>
+        {
+            if (yes == true) AutoRun.Set(true);
+            if (dontAsk) { store.AutoRunDontAsk = true; store.Save(); }
+            Log.Write($"자동 실행 물음: {(yes switch { true => "예", false => "아니요", _ => "닫음" })}{(dontAsk ? ", 다시 묻지 않음" : "")}");
+        }).Show();
     }
 }
 

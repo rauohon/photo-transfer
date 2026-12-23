@@ -618,6 +618,30 @@ $("fPlus").onclick = () => { fpct += F_BTN; applyFont(); };
 $("fLevel").onclick = () => { fpct = 100; applyFont(); };
 window.addEventListener("resize", () => renderFavRow());
 
+/* ================= 설정 (E16) ================= */
+function renderPrefs(p) {
+  $("setAuto").checked = p.autoRun;
+  $("setAsk").checked = p.ask;
+  $("setAsk").disabled = p.autoRun;
+  $("setAskRow").classList.toggle("off", p.autoRun);
+  $("setAskNote").textContent = p.autoRun ? "자동 실행이 켜져 있어서 묻지 않아요." : "끄면 더 이상 묻지 않아요.";
+  $("setVer").textContent = `버전 ${p.version}`;
+}
+async function openPrefs() {
+  try { renderPrefs(await call("prefs")); $("setOv").classList.add("show"); } catch (err) { alert(err.message); }
+}
+async function savePrefs(change) {               // 실패하면 실제 값으로 되돌려 보여 준다
+  try { renderPrefs(await call("setPrefs", change)); }
+  catch (err) { alert(err.message); renderPrefs(await call("prefs")); }
+}
+const closePrefs = () => $("setOv").classList.remove("show");
+$("setOpen").onclick = openPrefs;
+$("setAuto").onchange = e => savePrefs({ autoRun: e.target.checked });
+$("setAsk").onchange = e => savePrefs({ ask: e.target.checked });
+$("setLog").onclick = () => call("openLog").catch(err => alert(err.message));
+$("setClose").onclick = closePrefs;
+document.addEventListener("keydown", e => { if (e.key === "Escape") closePrefs(); });
+
 /* ================= 창 ================= */
 $("winMin").onclick = () => call("minimize");
 $("winMax").onclick = () => call("maxToggle");
@@ -664,6 +688,20 @@ async function runScene(scene) {
     if (has("reveal")) $("pcMenuReveal").click();
   }
   if (has("pcpreview") && has("reveal")) $("pvReveal").click();
+  if (has("settings")) {                         // E16
+    await openPrefs();
+    if (has("toggle")) {                           // 켰다가 되돌리기: 화면 값이 실제 값과 함께 바뀌는지
+      const before = await call("prefs"), seen = [];
+      for (const id of ["setAuto", "setAuto", "setAsk", "setAsk"]) {
+        if ($(id).disabled) { seen.push("off"); continue; }
+        $(id).click(); await sleep(400);
+        const p = await call("prefs"); seen.push($("setAuto").checked === p.autoRun && $("setAsk").checked === p.ask && JSON.stringify(p) !== JSON.stringify(seen.last ?? before));
+        seen.last = p;
+      }
+      const ok = seen.every(x => x === true) && JSON.stringify(await call("prefs")) === JSON.stringify(before);
+      $("setVer").textContent += ok ? "  [설정 테스트 통과]" : `  [설정 테스트 실패 ${seen}]`;
+    }
+  }
   if (has("picker")) await openPicker();
   if (has("newfolder")) { await openPicker(); openNameDlg(pk.kids[0]?.Name ?? "새 폴더"); }
   if (has("mkdir")) { await openPicker(); openNameDlg("2026 설날"); await sleep(100); $("nmOk").click(); await waitFor(() => !$("nameOv").classList.contains("show"), 5000); await sleep(300); }

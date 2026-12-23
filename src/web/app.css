@@ -324,3 +324,17 @@ body.show-req .req { display: inline-block; }
 .ctxmenu.show { display: block; }
 .ctxmenu button { font: inherit; font-size: calc(20px * var(--z)); padding: .6em 1.1em; border: 0; border-radius: 7px; background: none; cursor: pointer; white-space: nowrap; }
 .ctxmenu button:hover { background: #e8f0fe; }
+
+/* 설정 (E16) */
+.titlebar .setbtn { app-region: no-drag; -webkit-app-region: no-drag; font: inherit; font-size: 16px; height: 40px; padding: 0 16px; border-radius: 8px; border: 1px solid var(--line); background: #fff; cursor: pointer; white-space: nowrap; }
+.titlebar .setbtn:hover { background: #e9ecf0; }
+.dialog.setdlg { text-align: left; width: 660px; }
+.setdlg .opt { display: flex; align-items: center; gap: 16px; padding: 16px 0; border-top: 1px solid var(--line); font-size: 20px; }
+.setdlg label.opt { cursor: pointer; }
+.setdlg .opt input { width: 26px; height: 26px; flex: none; accent-color: var(--accent); }
+.setdlg .opt small { display: block; font-size: 17px; color: var(--muted); margin-top: 4px; }
+.setdlg .opt.off { opacity: .5; cursor: default; }
+.setdlg .opt .pv-btn { flex: none; }
+.dialog.setdlg .row { align-items: center; margin-top: 12px; }
+.setdlg .row .sp { flex: 1; }
+.setdlg .ver { font-size: 17px; color: var(--muted); }

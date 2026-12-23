@@ -11,7 +11,7 @@
     <Product>사진 옮기기</Product>
     <RootNamespace>PhotoTransfer</RootNamespace>
     <ApplicationIcon>app.ico</ApplicationIcon>
-    <Version>0.1.4</Version>
+    <Version>0.1.5</Version>
   </PropertyGroup>
 
   <!-- 배포: exe 하나 (받는 PC에 .NET 설치 필요 없음). dotnet publish -c Release -->
