@@ -341,4 +341,6 @@ body.show-req .req { display: inline-block; }
 .setdlg .opt .pv-btn { flex: none; }
 .dialog.setdlg .row { align-items: center; margin-top: 12px; }
 .setdlg .row .sp { flex: 1; }
+.setdlg .row .pv-btn, .setdlg .ver { white-space: nowrap; flex-shrink: 0; }
+.setdlg .row .pick { flex-shrink: 1; min-width: 0; }
 .setdlg .ver { font-size: 17px; color: var(--muted); }

@@ -742,6 +742,7 @@ async function runScene(scene) {
       $("setVer").textContent += ok ? "  [설정 테스트 통과]" : `  [설정 테스트 실패 ${seen}]`;
     }
   }
+  if (has("latest")) $("upCheck").textContent = "✓ 최신 버전이에요";      // settings+latest: 가장 긴 글자
   if (has("update")) {
     await sleep(500);                              // 시작할 때 오는 실제 상태가 먼저 지나가게
     // E17: update+available / download / test / error / done
