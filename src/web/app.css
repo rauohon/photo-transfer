@@ -328,6 +328,10 @@ body.show-req .req { display: inline-block; }
 /* 설정 (E16) */
 .titlebar .setbtn { app-region: no-drag; -webkit-app-region: no-drag; font: inherit; font-size: 16px; height: 40px; padding: 0 16px; border-radius: 8px; border: 1px solid var(--line); background: #fff; cursor: pointer; white-space: nowrap; }
 .titlebar .setbtn:hover { background: #e9ecf0; }
+.titlebar .upbtn { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
+.titlebar .upbtn:hover { background: var(--accent-dark); }
+.setdlg .ver { margin-right: 14px; }
+.dialog .note { font-size: 19px; color: var(--muted); margin: 10px 0 0; }
 .dialog.setdlg { text-align: left; width: 660px; }
 .setdlg .opt { display: flex; align-items: center; gap: 16px; padding: 16px 0; border-top: 1px solid var(--line); font-size: 20px; }
 .setdlg label.opt { cursor: pointer; }

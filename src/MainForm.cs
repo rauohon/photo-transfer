@@ -19,6 +19,8 @@ public sealed class MainForm : Form
     readonly WebView2 web = new() { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.White };
     readonly Options opt;
     readonly SettingsStore store;
+    readonly Updater updater;
+    bool copying;
     CoreWebView2Environment? env;
     bool uiReady;
     bool exiting;
@@ -29,9 +31,13 @@ public sealed class MainForm : Form
     const int RetryMs = 2000;                                // 잠긴 폰을 다시 확인하는 간격 (E7)
 
     public event Action? DeviceArrived;
+    public event Action? UiReady;
 
-    public MainForm(Options opt, SettingsStore store)
+    public MainForm(Options opt, SettingsStore store, Updater updater)
     {
+        this.updater = updater;
+        updater.Busy = () => copying;
+        updater.Changed += () => Push(updater.State());
         this.opt = opt;
         this.store = store;
         Text = "사진 옮기기";
@@ -196,7 +202,7 @@ public sealed class MainForm : Form
     {
         try
         {
-            env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(Log.Dir, "WebView2"));
+            env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(opt.SelfTestPath != null ? Updater.WorkDir : Log.Dir, "WebView2"));
             await web.EnsureCoreWebView2Async(env);
             var cw = web.CoreWebView2;
             cw.Settings.IsZoomControlEnabled = false;                    // Ctrl+휠 확대 막기 (글자 크기는 슬라이더로)
@@ -215,6 +221,7 @@ public sealed class MainForm : Form
         catch (Exception ex)
         {
             Log.Write("WebView2 시작 실패: " + ex);
+            if (opt.SelfTestPath != null) { Application.ExitThread(); return; }
             MessageBox.Show("화면을 띄울 수 없어요. Microsoft Edge WebView2 런타임이 필요합니다.\n\n" + ex.Message, "사진 옮기기");
         }
     }
@@ -441,6 +448,9 @@ public sealed class MainForm : Form
         {
             case "ready":
                 uiReady = true;
+                UiReady?.Invoke();
+                BeginInvoke(() => Push(updater.State()));
+                if (opt.AfterUpdate != null) _ = Updater.CleanUp();
                 if (opt.ShotPath == null) BeginInvoke(() => Push(new { ev = "win", max = WindowState == FormWindowState.Maximized, resizable = CanResize }));
                 return Snapshot();
 
@@ -461,6 +471,14 @@ public sealed class MainForm : Form
                 if (m.TryGetProperty("autoRun", out var on)) AutoRun.Set(on.GetBoolean());
                 if (m.TryGetProperty("ask", out var ask)) { store.AutoRunDontAsk = !ask.GetBoolean(); store.Save(); }
                 return Prefs();
+            case "updateCheck":                              // E17
+                return new { found = await updater.Check() };
+            case "updateInstall":
+                if (copying) throw new InvalidOperationException("사진을 저장하는 중이에요. 끝난 뒤에 다시 눌러 주세요.");
+                _ = updater.Install();
+                return null;
+            case "updateCancel": updater.Cancel(); return null;
+
             case "openLog":
                 Explorer.Open(Log.Dir, [Path.GetFileName(Log.FilePath)]);
                 return null;
@@ -502,6 +520,9 @@ public sealed class MainForm : Form
                 var dest = Str(m, "dest");
                 var list = m.GetProperty("ids").EnumerateArray().Select(x => s.Get(x.GetInt32())).OfType<PhoneItem>().ToList();
                 var last = 0L;
+                copying = true;
+                try
+                {
                 var r = await Task.Run(() => Copier.Copy(s.Source, list, dest, (i, n, name) =>
                 {
                     var now = Environment.TickCount64;
@@ -510,6 +531,8 @@ public sealed class MainForm : Form
                     Push(new { ev = "copyProgress", i, n, name });
                 }, s.Token));
                 return new { saved = r.Saved, skipped = r.Skipped, failed = r.Failed, error = r.FirstError, files = r.Files, folder = PcFolder(dest) };
+                }
+                finally { copying = false; }
             }
 
             case "play":                                     // S7: 동영상은 Windows 기본 플레이어로

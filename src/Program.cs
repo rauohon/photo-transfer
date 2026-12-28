@@ -12,6 +12,9 @@ namespace PhotoTransfer;
 ///   --settings &lt;파일&gt;        설정 파일 위치 바꾸기 (테스트)
 ///   --shot &lt;png&gt; [--scene 이름] [--size 1920x1032]   화면을 캡처하고 끝낸다 (테스트)
 ///   --probe                    연결된 장치 정보를 log.txt에 적고 알려준다 (실기기 확인 V1~V4)
+///   --update-url &lt;주소&gt;     GitHub 대신 이 주소에서 새 버전을 확인한다 (업데이트 시험)
+///   --selftest &lt;파일&gt;        창 없이 화면이 켜지는지만 보고 결과를 적는다 (업데이트가 새 exe에 쓴다)
+///   --after-update &lt;pid&gt;     업데이트 직후: 이전 프로그램이 끝나기를 기다렸다가 창을 띄운다
 ///   --dev                      개발자 도구 켜기
 /// </summary>
 public sealed class Options
@@ -26,6 +29,9 @@ public sealed class Options
     public bool Show { get; private set; }
     public bool Probe { get; private set; }
     public bool Dev { get; private set; }
+    public string? UpdateUrl { get; private set; }
+    public string? SelfTestPath { get; private set; }
+    public int? AfterUpdate { get; private set; }
 
     public static Options Parse(string[] args)
     {
@@ -47,6 +53,9 @@ public sealed class Options
                 case "--show": o.Show = true; break;
                 case "--probe": o.Probe = true; break;
                 case "--dev": o.Dev = true; break;
+                case "--update-url": o.UpdateUrl = Next(); break;
+                case "--selftest": o.SelfTestPath = Path.GetFullPath(Next()); break;
+                case "--after-update": o.AfterUpdate = int.Parse(Next()); break;
             }
         }
         return o;
@@ -63,6 +72,12 @@ static class Program
         var opt = Options.Parse(args);
         ApplicationConfiguration.Initialize();
 
+        if (opt.SelfTestPath != null) return SelfTest.Run(opt);
+        if (opt.AfterUpdate is int before)
+        {
+            try { using var p = System.Diagnostics.Process.GetProcessById(before); p.WaitForExit(20_000); }
+            catch (ArgumentException) { }                     // 이미 끝남
+        }
         if (opt.Probe) { Probe.Run(); return 0; }
         if (opt.Fake != null || opt.ShotPath != null) AutoRun.Simulate();
         if (opt.ShotPath != null && opt.Scene == "autorun") { AutoRunPrompt.Capture(opt.ShotPath); return 0; }
@@ -71,7 +86,9 @@ static class Program
         EventWaitHandle? showEvent = null;
         if (opt.ShotPath == null)
         {
-            showEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ShowEventName, out var created);
+            // 시험(--settings)은 쓰고 있는 프로그램과 따로 센다
+            var name = opt.SettingsPath == null ? ShowEventName : ShowEventName + "." + Path.GetFullPath(opt.SettingsPath).ToLowerInvariant().Replace('\\', '/');
+            showEvent = new EventWaitHandle(false, EventResetMode.AutoReset, name, out var created);
             if (!created) { showEvent.Set(); return 0; }
         }
 

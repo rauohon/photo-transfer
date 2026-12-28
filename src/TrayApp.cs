@@ -8,11 +8,14 @@ public sealed class TrayApp : ApplicationContext
     readonly MainForm form;
     readonly NotifyIcon tray;
     readonly DeviceWatcher watcher;
+    readonly System.Windows.Forms.Timer updateTimer;
 
     public TrayApp(Options opt, EventWaitHandle? showEvent)
     {
         var store = SettingsStore.Load(opt.SettingsPath);
-        form = new MainForm(opt, store);
+        var updater = new Updater(opt);
+        form = new MainForm(opt, store, updater);
+        updater.Swapping = on => tray!.Visible = !on;
         form.DeviceArrived += () =>
         {
             form.ShowApp();
@@ -45,9 +48,13 @@ public sealed class TrayApp : ApplicationContext
         if (showEvent != null)
             new Thread(() => { while (showEvent.WaitOne()) form.BeginInvoke(form.ShowApp); }) { IsBackground = true }.Start();
 
-        if (opt.Show || opt.ShotPath != null) form.ShowApp();
+        if (opt.Show || opt.ShotPath != null || opt.AfterUpdate != null) form.ShowApp();
         watcher.Start();
-        if (opt.Fake == null && opt.ShotPath == null) AskAutoRun(store);
+
+        // E17: 켠 뒤 잠시 있다가, 그다음은 하루에 한 번 새 버전을 확인한다
+        updateTimer = new System.Windows.Forms.Timer { Interval = 5_000, Enabled = true };
+        updateTimer.Tick += async (_, _) => { updateTimer.Interval = 3_600_000; await updater.CheckIfDue(); };
+        if (opt.Fake == null && opt.ShotPath == null && opt.AfterUpdate == null) AskAutoRun(store);
     }
 
     void Quit()

@@ -64,6 +64,7 @@ function onEvent(m) {
       renderPhone(); renderBar();
       break;
     case "copyProgress": showCopyProgress(m); break;
+    case "update": renderUpdate(m); break;
     case "win":                                   // E13: 큰 화면에서만 [창 크기] 버튼
       $("winMax").hidden = !m.resizable;
       $("winMax").textContent = m.max ? "\uE923" : "\uE922";   // Segoe 아이콘: 이전 크기 / 최대화
@@ -628,6 +629,7 @@ function renderPrefs(p) {
   $("setVer").textContent = `버전 ${p.version}`;
 }
 async function openPrefs() {
+  $("upCheck").textContent = "새 버전 확인";
   try { renderPrefs(await call("prefs")); $("setOv").classList.add("show"); } catch (err) { alert(err.message); }
 }
 async function savePrefs(change) {               // 실패하면 실제 값으로 되돌려 보여 준다
@@ -641,6 +643,44 @@ $("setAsk").onchange = e => savePrefs({ ask: e.target.checked });
 $("setLog").onclick = () => call("openLog").catch(err => alert(err.message));
 $("setClose").onclick = closePrefs;
 document.addEventListener("keydown", e => { if (e.key === "Escape") closePrefs(); });
+
+/* ================= 새 버전 (E17) ================= */
+let up = { phase: "none" }, upSeen = "", upMax = 0;   // upMax: 받은 % 중 가장 큰 값. 줄어들면 다시 받는 중
+const upShow = on => $("upOv").classList.toggle("show", on);
+function renderUpdate(m) {
+  up = m;
+  upMax = m.phase === "download" ? Math.max(upMax, m.pct) : 0;
+  $("upOpen").hidden = m.phase !== "available" && m.phase !== "error";
+  if (m.phase === "none" || (m.phase === "available" && !["download", "test"].includes(upSeen))) { upSeen = m.phase; return; }
+  if (m.phase === "available") { upSeen = m.phase; upShow(false); return; }    // 취소함
+  drawUpdate(); upShow(true);
+  upSeen = m.phase;
+}
+function drawUpdate() {
+  const v = esc(up.version), row = b => `<div class="row">${b}</div>`;
+  const btn = (id, text, kind = "pick") => `<button class="pv-btn ${kind}" id="${id}">${text}</button>`;
+  $("upDlg").innerHTML = {
+    available: `<h2>새 버전이 있어요</h2><p class="big">버전 ${v}(으)로 바꿀까요?</p>
+      <p class="note">1~2분쯤 걸려요. 끝나면 저절로 다시 켜져요.<br>사진과 설정은 그대로 있어요.</p>` + row(btn("upNo", "나중에", "line") + btn("upGo", "지금 바꾸기")),
+    download: `<h2>새 버전을 받고 있어요</h2><div class="bar"><i style="width:${upMax}%"></i></div><p class="note">${upMax < 99 ? up.pct + "%" : "거의 다 됐어요. 백신이 검사하느라 1~2분 걸릴 수 있어요."}</p>` + row(btn("upStop", "그만두기", "line")),
+    test: `<h2>새 버전을 확인하고 있어요</h2><p class="note">1분 넘게 걸릴 수 있어요. 잠깐 기다려 주세요.</p>` + row(btn("upStop", "그만두기", "line")),
+    error: `<h2>바꾸지 못했어요</h2><p class="fail">${esc(up.error)}</p>` + row(btn("upNo", "닫기", "line") + btn("upGo", "다시 해 보기")),
+    done: `<h2>✓ 새 버전으로 바뀌었어요</h2><p class="big">버전 ${v}</p>` + row(btn("upNo", "확인")),
+  }[up.phase] ?? "";
+  if ($("upNo")) $("upNo").onclick = () => upShow(false);
+  if ($("upGo")) $("upGo").onclick = () => call("updateInstall").catch(err => alert(err.message));
+  if ($("upStop")) $("upStop").onclick = () => { $("upStop").disabled = true; call("updateCancel"); };
+}
+$("upOpen").onclick = () => { drawUpdate(); upShow(true); };
+$("upCheck").onclick = async () => {
+  const b = $("upCheck"); b.disabled = true; b.textContent = "확인하는 중…";
+  try {
+    const { found } = await call("updateCheck");
+    b.textContent = found ? "새 버전 확인" : "✓ 최신 버전이에요";
+    if (found) { closePrefs(); drawUpdate(); upShow(true); }
+  } catch (err) { b.textContent = "새 버전 확인"; alert(err.message); }
+  b.disabled = false;
+};
 
 /* ================= 창 ================= */
 $("winMin").onclick = () => call("minimize");
@@ -701,6 +741,18 @@ async function runScene(scene) {
       const ok = seen.every(x => x === true) && JSON.stringify(await call("prefs")) === JSON.stringify(before);
       $("setVer").textContent += ok ? "  [설정 테스트 통과]" : `  [설정 테스트 실패 ${seen}]`;
     }
+  }
+  if (has("update")) {
+    await sleep(500);                              // 시작할 때 오는 실제 상태가 먼저 지나가게
+    // E17: update+available / download / test / error / done
+    renderUpdate({ phase: steps.find(s => ["download", "test", "error", "done"].includes(s)) ?? "available", version: "0.2.0", pct: 42, error: "받다가 끊겼어요. 인터넷 연결을 확인하고 다시 해 주세요." });
+    if (up.phase === "available" && !has("button")) $("upOpen").click();
+  }
+  if (has("doupdate")) {                         // 업데이트 시험(--update-url): 실제 버튼을 누른다
+    await waitFor(() => !$("upOpen").hidden, 30000);
+    $("upOpen").click(); $("upGo").click();
+    if (has("cancel")) { await waitFor(() => up.phase === "download" && up.pct > 0); $("upStop").click(); }
+    return;
   }
   if (has("picker")) await openPicker();
   if (has("newfolder")) { await openPicker(); openNameDlg(pk.kids[0]?.Name ?? "새 폴더"); }
