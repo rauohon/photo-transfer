@@ -771,6 +771,7 @@ async function runScene(scene) {
   if (has("favedit")) openFavs(true);
   if (has("saved")) { await new Promise(r => { window.__onSaved = r; doSave([...selected]); }); }
   if (has("saved") && has("reveal")) $("openBtn").click();
+  if (has("saved") && has("closed")) $("okBtn").click();       // saved+closed: green border on new photos
   await sleep(has("reveal") ? 3000 : 300);
   await waitImages();
   call("shotReady");

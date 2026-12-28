@@ -101,7 +101,7 @@ select.sort {
 .tile {
   position: relative; aspect-ratio: 1; border-radius: 10px; overflow: hidden; cursor: pointer;
   display: grid; place-items: center; font-size: 72px; user-select: none;
-  outline: 4px solid transparent; outline-offset: -4px; transition: transform .08s;
+  transition: transform .08s;
 }
 .tile:active { transform: scale(.98); }
 .tile .badge {
@@ -121,9 +121,11 @@ select.sort {
   border: 3px solid #fff; background: rgba(0,0,0,.25); display: grid; place-items: center;
   color: #fff; font-size: 25px; font-weight: 700;
 }
-.tile.sel { outline-color: var(--sel); }
 .tile.sel .check { background: var(--sel); }
-.tile.sel::after { content: ""; position: absolute; inset: 0; background: rgba(31,111,235,.18); pointer-events: none; }
+/* 테두리는 사진 위에 덧그린다 (outline은 사진에 가려진다) */
+.tile.sel::after, .tile.new::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; }
+.tile.sel::after { border: 4px solid var(--sel); background: rgba(31,111,235,.18); }
+.tile.new::after { border: 4px solid var(--ok); }
 .tile.dragging { opacity: .4; }
 
 /* 오른쪽 */
@@ -161,7 +163,6 @@ select.sort {
 .path b { color: var(--text); }
 .path .star { font: inherit; font-size: 15px; border: 1px solid #f0d58c; background: #fff8e6; color: #8a5a00; border-radius: 6px; padding: 3px 10px; cursor: pointer; }
 .pane.right .tile { cursor: default; }
-.pane.right .tile.new { outline-color: var(--ok); }
 .drop-over .pane-body { background: #eef5ff; box-shadow: inset 0 0 0 4px var(--accent); }
 .drop-msg {
   display: none; position: absolute; inset: 0; z-index: 5; align-items: center; justify-content: center;
